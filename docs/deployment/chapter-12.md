@@ -125,8 +125,10 @@ ainstall --image "$PWD/deploy.img" --sha256 "$digest" --disk "$target_disk" \
 ```
 
 Setup runs with the freshly written target mounted. Select Console, X11
-with xterm, or X11 with Fluxbox. Configure locale, timezone, optional manual
-system date/time, a local user and password, and WPA2-Personal Wi-Fi with
+with xterm, or X11 with Fluxbox. Configure locale, then select a time zone
+by number from the UTC and Los Angeles shortcuts or the region and city
+menus. Configure optional manual system date/time, a local user and
+password, and WPA2-Personal Wi-Fi with
 DHCP. Special locales require glibc locale sources in the target. Wi-Fi
 requires wpa_supplicant, systemd-networkd and systemd-resolved. The installed
 system uses its own Wi-Fi credentials on first boot. Run the command printed

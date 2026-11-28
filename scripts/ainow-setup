@@ -101,6 +101,91 @@ def wifi_settings(root, interface, ssid, passphrase):
     resolver.symlink_to("../run/systemd/resolve/stub-resolv.conf")
 
 
+def choose_number(title, choices, default=False):
+    page = 0
+    page_size = 15
+    while True:
+        start = page * page_size
+        stop = min(start + page_size, len(choices))
+        print(f"\n{title}")
+        for index in range(start, stop):
+            print(f"{index + 1}. {choices[index]}")
+        navigation = []
+        if page:
+            navigation.append("p = previous page")
+        if stop < len(choices):
+            navigation.append("n = next page")
+        if navigation:
+            print("  ".join(navigation))
+
+        reply = input("Select [1]: " if default and not page else "Select: ").strip().lower()
+        if not reply and default and not page:
+            return 0
+        if reply == "p" and page:
+            page -= 1
+        elif reply == "n" and stop < len(choices):
+            page += 1
+        elif re.fullmatch(r"[1-9][0-9]{0,3}", reply) and start <= int(reply) - 1 < stop:
+            return int(reply) - 1
+        else:
+            print("Choose a number shown on this page.")
+
+
+def choose_timezone(root):
+    zoneinfo = (root / "usr/share/zoneinfo").resolve()
+
+    def installed(name):
+        zone = (zoneinfo / name).resolve()
+        return zone.is_relative_to(zoneinfo) and zone.is_file()
+
+    if not zoneinfo.is_relative_to(root):
+        raise ValueError("The target time zone database resolves outside the installed system")
+
+    table = zoneinfo / "zone.tab"
+    if not table.is_file():
+        table = zoneinfo / "zone1970.tab"
+    regions = {}
+    if table.is_file():
+        for line in table.read_text(encoding="utf-8").splitlines():
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if len(fields) < 3:
+                continue
+            name = fields[2]
+            region, slash, city = name.partition("/")
+            if slash and city and installed(name):
+                regions.setdefault(region, set()).add(name)
+
+    shortcuts = [
+        (label, name) for label, name in
+        (("UTC", "UTC"), ("Los Angeles (Pacific Time)", "America/Los_Angeles"))
+        if installed(name)
+    ]
+    labels = [label for label, _ in shortcuts]
+    if regions:
+        labels.append("Browse by region and city")
+    if not labels:
+        raise ValueError("The installed system is missing its time zone database")
+
+    while True:
+        selected = choose_number("Time zone", labels, default=bool(shortcuts))
+        if selected < len(shortcuts):
+            timezone = shortcuts[selected][1]
+            return timezone, (zoneinfo / timezone).resolve()
+
+        names = sorted(regions)
+        region = choose_number("Time zone region", ["Back"] + names)
+        if region == 0:
+            continue
+        zones = sorted(regions[names[region - 1]])
+        cities = ["Back"] + [name.split("/", 1)[1].replace("_", " ") for name in zones]
+        city = choose_number(f"Time zone city in {names[region - 1]}", cities)
+        if city:
+            timezone = zones[city - 1]
+            return timezone, (zoneinfo / timezone).resolve()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
@@ -143,11 +228,7 @@ def main():
     language = re.fullmatch(r"([a-z]{2,3}_[A-Z]{2})\.UTF-8", locale)
     if locale != "C.UTF-8" and not language:
         raise ValueError("Use C.UTF-8 or a locale such as zh_TW.UTF-8")
-    timezone = input("Time zone [UTC]: ").strip() or "UTC"
-    zoneinfo = root / "usr/share/zoneinfo"
-    zone = (zoneinfo / timezone).resolve()
-    if not zone.is_relative_to(zoneinfo) or not zone.is_file():
-        raise ValueError("Unknown time zone")
+    timezone, zone = choose_timezone(root)
     clock = input("Set local date and time [YYYY-MM-DD HH:MM, Enter to keep clock]: ").strip()
     if clock:
         clock = datetime.strptime(clock, "%Y-%m-%d %H:%M").isoformat(sep=" ")
