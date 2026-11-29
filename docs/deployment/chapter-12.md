@@ -138,6 +138,10 @@ When the installer identifies an ASUS Eee PC 1005P or 1005PE on matching
 media, it uses the bundled kernel and asks for **Console** or **Desktop**
 (X11 + Fluxbox), a time zone and a local account. Wi-Fi is selected in the
 network step above. Locale defaults to C.UTF-8 and the existing clock is used.
+Desktop requires a regular local account. Its password login on the first
+local console starts Fluxbox automatically. Console, other TTYs and SSH keep
+their normal shell. The desktop account is added to the video and input groups
+for the current Xorg build and keeps its regular user privileges.
 
 Unknown hardware uses the full menu, including kernel selection when a catalog
 is available. Setup runs with the freshly written target mounted. Select
@@ -146,8 +150,8 @@ packages. Configure locale, then select a time zone
 by number from the UTC and Los Angeles shortcuts or the region and city
 menus. Configure optional manual system date/time, a local user and
 password. Special locales require glibc locale sources in the target.
-Run the command printed
-by setup from a local console to start a selected X11 session.
+Log in as the designated desktop user on the first local console to start
+the selected X11 session automatically.
 
 If setup stops after the image is verified, mount partition 1 of the selected
 disk in the installer environment and rerun `ainow-setup --root MOUNTPOINT`.

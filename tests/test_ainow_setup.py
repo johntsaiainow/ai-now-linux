@@ -3,6 +3,7 @@ import hashlib
 import io
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -81,6 +82,7 @@ class HardwareDefaultsTests(unittest.TestCase):
             (root / "etc").mkdir()
             (root / "etc/ainow-hardware-profile").write_text("eeepc1005p\n")
             (root / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/bash\n")
+            (root / "etc/group").write_text("video:x:44:\ninput:x:47:\n")
             zone = root / "usr/share/zoneinfo/UTC"
             zone.parent.mkdir(parents=True)
             zone.touch()
@@ -99,14 +101,64 @@ class HardwareDefaultsTests(unittest.TestCase):
                   patch.object(sys, "argv", [str(SCRIPT), "--root", str(root)]),
                   patch("os.geteuid", return_value=0),
                   patch.object(sys.stdin, "isatty", return_value=True),
-                  patch("builtins.input", side_effect=["2", "", ""]) as prompts,
+                  patch("builtins.input", side_effect=["2", "", "john"]) as prompts,
                   patch.dict(main.__globals__, {"use_eeepc_defaults": lambda _: True,
-                                                "run": Mock(), "install_packages": install})):
+                                                "run": Mock(), "install_packages": install,
+                                                "getpass": Mock(return_value="local-test-password")})):
                 main()
                 install.assert_called_once_with(root, expected, "eeepc1005p")
                 self.assertEqual(prompts.call_count, 3)
             self.assertEqual((root / "etc/locale.conf").read_text(), "LANG=C.UTF-8\n")
             self.assertEqual((root / "etc/ainow-session").read_text(), "fluxbox\n")
+            self.assertEqual((root / "etc/ainow-desktop-user").read_text(), "john\n")
+
+    def test_desktop_login_hook_runs_only_for_local_desktop_account(self):
+        with TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            etc = root / "etc"
+            etc.mkdir()
+            (etc / "group").write_text("video:x:44:\ninput:x:47:\n")
+            (etc / "profile").write_text("# Existing system profile\n")
+            enable = SETUP["enable_desktop_login"]
+            run = Mock()
+            with patch.dict(enable.__globals__, {"run": run}):
+                enable(root, "john")
+                enable(root, "john")
+            run.assert_called_with("usermod", "--root", root, "--append", "--groups", "video,input", "john")
+
+            profile = (etc / "profile").read_text()
+            self.assertIn("# Existing system profile", profile)
+            self.assertEqual(profile.count("# AI-Now local desktop login"), 1)
+            subprocess.run(["sh", "-n", str(etc / "profile")], check=True)
+
+            hook = root / "login.sh"
+            hook.write_text(profile.replace("/etc/ainow-", f"{etc}/ainow-")
+                            .replace("/usr/bin/startx", "startx"))
+            startup = """
+tty() { printf '%s\n' "$TEST_TTY"; }
+id() { printf '%s\n' "$TEST_USER"; }
+startx() { printf '<%s>\n' "$@"; }
+unset DISPLAY WAYLAND_DISPLAY SSH_CONNECTION
+TEST_TTY=$2 TEST_USER=$3 SSH_CONNECTION=$4
+. "$1"
+"""
+            for session, tty, user, ssh, starts in (
+                ("fluxbox", "/dev/tty1", "john", "", True),
+                ("fluxbox", "/dev/tty2", "john", "", False),
+                ("fluxbox", "/dev/tty1", "john", "remote", False),
+                ("fluxbox", "/dev/tty1", "root", "", False),
+                ("console", "/dev/tty1", "john", "", False),
+            ):
+                with self.subTest(session=session, tty=tty, user=user, ssh=ssh):
+                    (etc / "ainow-session").write_text(session + "\n")
+                    result = subprocess.run(
+                        ["bash", "--noprofile", "--norc", "-ic", startup, "bash", str(hook), tty, user, ssh],
+                        check=True, text=True, capture_output=True,
+                    )
+                    self.assertEqual(
+                        result.stdout, "</usr/bin/genesis-session>\n<-->\n<vt1>\n<-keeptty>\n<-nolisten>\n<tcp>\n"
+                        if starts else "",
+                    )
 
 
 if __name__ == "__main__":

@@ -202,6 +202,40 @@ def choose_session(catalog, automatic):
     return modes[choice]
 
 
+def enable_desktop_login(root, username):
+    groups = {line.split(":", 1)[0] for line in (root / "etc/group").read_text().splitlines()}
+    for group in ("video", "input"):
+        if group not in groups:
+            run("groupadd", "--root", root, "--system", group)
+    # Genesis currently builds Xorg without logind device access.
+    run("usermod", "--root", root, "--append", "--groups", "video,input", username)
+    replace(root / "etc/ainow-desktop-user", f"{username}\n")
+
+    profile = root / "etc/profile"
+    if not profile.resolve().is_relative_to(root):
+        raise ValueError("The target login profile resolves outside the installed system")
+    current = profile.read_text() if profile.is_file() else ""
+    marker = "# AI-Now local desktop login"
+    if marker not in current.splitlines():
+        hook = """# AI-Now local desktop login
+case $- in
+    *i*)
+        if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}${SSH_CONNECTION:-}" ] &&
+           [ "$(tty 2>/dev/null)" = /dev/tty1 ] &&
+           [ -r /etc/ainow-desktop-user ] &&
+           [ "$(id -un)" = "$(cat /etc/ainow-desktop-user)" ]; then
+            case $(cat /etc/ainow-session 2>/dev/null) in
+                fluxbox) /usr/bin/startx /usr/bin/genesis-session -- vt1 -keeptty -nolisten tcp ;;
+                x11) /usr/bin/startx -- vt1 -keeptty -nolisten tcp ;;
+            esac
+        fi
+        ;;
+esac
+"""
+        mode = profile.stat().st_mode & 0o777 if profile.exists() else 0o644
+        replace(profile, current.rstrip("\n") + "\n\n" + hook if current else hook, mode)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
@@ -246,16 +280,20 @@ def main():
         clock = input("Set local date and time [YYYY-MM-DD HH:MM, Enter to keep clock]: ").strip()
         if clock:
             clock = datetime.strptime(clock, "%Y-%m-%d %H:%M").isoformat(sep=" ")
-    username = input("New local user (Enter to skip): ").strip()
-    if username and not re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", username):
-        raise ValueError("Invalid local username")
     users = {fields[0]: int(fields[2]) for line in (root / "etc/passwd").read_text().splitlines()
              if len(fields := line.split(":")) == 7}
-    if username and username in users and users[username] < 1000:
-        raise ValueError("Choose a name for a regular user account")
-    password = getpass("Password: ") if username else ""
-    if username and (not password or "\x00" in password or password != getpass("Repeat password: ")):
-        raise ValueError("Passwords are empty or differ")
+    prompt = "New local user (Enter to skip): " if mode == "console" else "Desktop login user: "
+    while True:
+        username = input(prompt).strip()
+        if not username and mode == "console":
+            break
+        if re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", username) and users.get(username, 1000) >= 1000:
+            password = getpass("Password: ")
+            if password and "\x00" not in password and password == getpass("Repeat password: "):
+                break
+            print("Passwords are empty or differ. Try again.")
+        else:
+            print("Choose a name for a regular user account.")
 
     install_packages(root, archives, profile)
     if language:
@@ -269,6 +307,8 @@ def main():
         if username not in users:
             run("useradd", "--root", root, "--create-home", "--shell", "/bin/bash", username)
         run("chpasswd", "--root", root, input=f"{username}:{password}\n", text=True)
+    if mode != "console":
+        enable_desktop_login(root, username)
     if args.wifi_config:
         wifi_settings(root, args.wifi_interface, args.wifi_config.read_text(encoding="ascii"))
     if (root / "usr/lib/systemd/system/systemd-timesyncd.service").is_file():
@@ -279,11 +319,10 @@ def main():
         if Path("/dev/rtc").exists() or Path("/dev/rtc0").exists():
             run("hwclock", "--systohc", "--utc")
     replace(root / "etc/ainow-session", f"{mode}\n")
-    print("Setup complete. The installed system boots to a local console.")
-    if mode == "x11":
-        print("Start the X11 session from the local console with: startx")
-    if mode == "fluxbox":
-        print("Start Fluxbox from the local console with: startx /usr/bin/genesis-session")
+    if mode == "console":
+        print("Setup complete. The installed system boots to a local console.")
+    else:
+        print(f"Setup complete. Log in as {username} on tty1 to start Desktop automatically.")
 
 
 if __name__ == "__main__":
