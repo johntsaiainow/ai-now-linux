@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Build a console deployment image and an offline installer USB image.
+# Build a console deployment image and its installer media.
 set -euo pipefail
 fail() { printf 'build-install-media: %s\n' "$*" >&2; exit 1; }
 [[ $# == 5 || $# == 6 ]] ||
     fail "usage: $0 PROFILE SEALED_ROOTFS KERNEL DEPLOY_MIB NEW_OUTPUT_DIRECTORY [OFFLINE_PACKAGES]"
 profile=$1
 case "$profile" in
-    generic32) elf_class=1; elf_machine=3 ;;
-    generic64|eeepc1005p) elf_class=2; elf_machine=62 ;;
+    generic32) elf_class=1; elf_machine=3; arch=i686 ;;
+    generic64|eeepc1005p) elf_class=2; elf_machine=62; arch=x86_64 ;;
     *) fail 'choose generic32, generic64 or eeepc1005p' ;;
 esac
 [[ $EUID == 0 ]] || fail 'run as root inside a private mount namespace'
@@ -28,6 +28,8 @@ if [[ $# == 6 ]]; then
     [[ -d "$catalog" && "$catalog/" != "$root/"* && "$parent/" != "$catalog/"* ]] ||
         fail 'use a separate directory for the offline packages'
 fi
+[[ -z ${AINOW_KERNEL_ARCHIVES:-} || -n ${AINOW_KERNEL_CATALOG:-} ]] ||
+    fail 'set AINOW_KERNEL_CATALOG when supplying USB kernel archives'
 
 python3 - "$root" "$kernel" "$elf_class" "$elf_machine" <<'PY'
 import sys
@@ -64,9 +66,46 @@ trap 'rm -rf -- "$work"' EXIT
 stage="$work/rootfs"
 products="$work/products"
 mkdir -- "$stage" "$products"
+kernel_media="$work/kernel-media"
+archive_mib=0
+if [[ -n ${AINOW_KERNEL_CATALOG:-} ]]; then
+    ca_file=${AINOW_INSTALLER_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}
+    PYTHONPATH="$project/scripts" python3 - "$AINOW_KERNEL_CATALOG" "$arch" \
+        "$ca_file" "${AINOW_KERNEL_ARCHIVES:-}" "$kernel_media" <<'PY'
+from pathlib import Path
+import shutil
+import ssl
+import sys
+
+from ainow_kernel import archive_name, copy_verified, read_catalog
+
+catalog, arch, ca_file, archives, output = sys.argv[1:]
+entries = read_catalog(Path(catalog), arch)
+if not entries:
+    raise SystemExit(f"Kernel catalog has no {arch} entries")
+if not ssl.create_default_context(cafile=ca_file).get_ca_certs():
+    raise SystemExit("Installer CA bundle contains no trusted certificates")
+output = Path(output)
+output.mkdir()
+shutil.copyfile(catalog, output / "catalog.json")
+shutil.copyfile(ca_file, output / "ca.pem")
+if archives:
+    destination = output / "archives"
+    destination.mkdir()
+    for entry in entries:
+        name = archive_name(entry)
+        with (Path(archives) / name).open("rb") as source:
+            copy_verified(entry, source, destination / name)
+PY
+    if [[ -d "$kernel_media/archives" ]]; then
+        archive_mib=$(du -sm -- "$kernel_media/archives" | cut -f1)
+    fi
+fi
+rescue_mib=$((size * 2 + 256))
+((rescue_mib + archive_mib < 2097152)) || fail 'installer image exceeds the BIOS image size limit'
 cp -ax -- "$root/." "$stage/"
 for path in etc/ainow-hardware-profile usr/local/sbin/ainow-setup \
-            usr/local/lib/ainow/ainpkg opt/ainow-packages opt/ainow-kernels/catalog.json; do
+            usr/local/lib/ainow/ainpkg opt/ainow-packages opt/ainow-kernels; do
     [[ $(realpath -m -- "$stage/$path") == "$stage/$path" ]] ||
         fail "unexpected symlink in $path"
 done
@@ -78,8 +117,8 @@ if [[ $# == 6 ]]; then
         fail 'the staged root already contains an offline package catalog'
     cp -ax -- "$catalog" "$stage/opt/ainow-packages"
 fi
-if [[ -n ${AINOW_KERNEL_CATALOG:-} ]]; then
-    install -Dm644 -- "$AINOW_KERNEL_CATALOG" "$stage/opt/ainow-kernels/catalog.json"
+if [[ -d "$kernel_media" && -e "$stage/opt/ainow-kernels" ]]; then
+    fail 'supply kernel data through AINOW_KERNEL_CATALOG rather than the staged root'
 fi
 
 export AINOW_BOOT_PROFILE=console
@@ -87,8 +126,18 @@ deploy="$products/$profile-console.img"
 rescue="$products/$profile-installer.img"
 "$project/scripts/build-bios-image.sh" "$stage" "$kernel" "$size" "$deploy"
 digest=$(sha256sum "$deploy" | cut -d ' ' -f 1)
-"$project/scripts/build-bios-image.sh" "$stage" "$kernel" "$((size * 2 + 256))" \
+if [[ -d "$kernel_media" ]]; then
+    install -Dm644 "$kernel_media/catalog.json" "$stage/opt/ainow-kernels/catalog.json"
+    install -Dm644 "$kernel_media/ca.pem" "$stage/opt/ainow-kernels/ca.pem"
+    rescue="$products/$profile-installer-network.img"
+fi
+"$project/scripts/build-bios-image.sh" "$stage" "$kernel" "$rescue_mib" \
     "$rescue" "$deploy" "$digest"
+if [[ -d "$kernel_media/archives" ]]; then
+    mv -- "$kernel_media/archives" "$stage/opt/ainow-kernels/archives"
+    "$project/scripts/build-bios-image.sh" "$stage" "$kernel" "$((rescue_mib + archive_mib))" \
+        "$products/$profile-installer-usb.img" "$deploy" "$digest"
+fi
 (cd "$products" && sha256sum -- *.img > SHA256SUMS && sha256sum -c SHA256SUMS)
 mv -T --no-clobber -- "$products" "$output"
 [[ ! -e "$products" ]] || fail 'output directory appeared during the build'

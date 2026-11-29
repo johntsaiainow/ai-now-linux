@@ -13,6 +13,7 @@ from urllib.request import urlopen
 
 
 CATALOG = Path("/opt/ainow-kernels/catalog.json")
+CA_FILE = CATALOG.with_name("ca.pem")
 RELEASE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
 
 
@@ -47,21 +48,30 @@ def read_catalog(path, arch):
     return selected
 
 
-def download(entry, archive):
-    with urlopen(entry["url"], timeout=30) as response, archive.open("xb") as output:
-        if urlsplit(response.geturl()).scheme != "https":
-            raise ValueError("Kernel download redirected away from HTTPS")
+def copy_verified(entry, source, archive):
+    with archive.open("xb") as output:
         digest = hashlib.sha256()
         remaining = entry["size"]
         while remaining:
-            data = response.read(min(remaining, 1024 * 1024))
+            data = source.read(min(remaining, 1024 * 1024))
             if not data:
-                raise ValueError("Kernel download ended early")
+                raise ValueError("Kernel archive ended early")
             digest.update(data)
             output.write(data)
             remaining -= len(data)
-        if response.read(1) or digest.hexdigest() != entry["sha256"]:
-            raise ValueError("Kernel download size or SHA256 does not match the catalog")
+        if source.read(1) or digest.hexdigest() != entry["sha256"]:
+            raise ValueError("Kernel archive size or SHA256 does not match the catalog")
+
+
+def download(entry, archive):
+    with urlopen(entry["url"], timeout=30) as response:
+        if urlsplit(response.geturl()).scheme != "https":
+            raise ValueError("Kernel download redirected away from HTTPS")
+        copy_verified(entry, response, archive)
+
+
+def archive_name(entry):
+    return f"ainow-{entry['release']}-kernel.tar.gz"
 
 
 def prepare_kernel(catalog, workspace):
@@ -70,18 +80,30 @@ def prepare_kernel(catalog, workspace):
         raise ValueError("Kernel catalog has no builds for this installer architecture")
     bundled = platform.release()
     entries = [entry for entry in entries if entry["release"] != bundled]
+    archives = catalog.parent / "archives"
+    offline = archives.exists()
     print(f"0. Keep the bundled kernel ({bundled})")
     for index, entry in enumerate(entries, 1):
-        print(f"{index}. {entry['name']} ({entry['release']})")
-    choice = input("Kernel [0]: ").strip() or "0"
-    if not re.fullmatch(r"[0-9]{1,5}", choice) or int(choice) > len(entries):
-        raise ValueError("Choose a kernel from the list")
+        print(f"{index}. {entry['name']} ({entry['release']}) — {'USB' if offline else 'Download'}")
+    while True:
+        choice = input("Kernel [0]: ").strip() or "0"
+        if re.fullmatch(r"[0-9]{1,5}", choice) and int(choice) <= len(entries):
+            break
+        print("Choose a kernel from the list.")
     if int(choice) == 0:
         return None
     entry = entries[int(choice) - 1]
     archive = workspace / "kernel.tar.gz"
-    print(f"Downloading {entry['name']}…", flush=True)
-    download(entry, archive)
+    if offline:
+        local = archives / archive_name(entry)
+        if not local.is_file():
+            raise ValueError(f"Missing kernel archive on installer media: {local.name}")
+        print(f"Reading {entry['name']} from USB…", flush=True)
+        with local.open("rb") as source:
+            copy_verified(entry, source, archive)
+    else:
+        print(f"Downloading {entry['name']}…", flush=True)
+        download(entry, archive)
     with tarfile.open(archive, "r:gz") as payload:
         payload.extractall(workspace, filter="data")
     release = entry["release"]
@@ -99,7 +121,8 @@ def prepare_kernel(catalog, workspace):
             not version or version[0] != release.encode() or not (modules / "modules.dep").is_file()):
         raise ValueError("Kernel image or modules do not match the catalog release and architecture")
     initrd = workspace / f"boot/initrd-{release}.img"
-    print(f"Kernel download verified: {release}", flush=True)
+    action = "USB archive" if offline else "download"
+    print(f"Kernel {action} verified: {release}", flush=True)
     return release, boot, modules, initrd if initrd.is_file() else None
 
 

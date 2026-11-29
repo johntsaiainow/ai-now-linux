@@ -50,6 +50,27 @@ class KernelTests(unittest.TestCase):
                   patch("builtins.input", return_value="1")):
                 kernel = ainow_kernel.prepare_kernel(catalog, root)
 
+            archives = root / "archives"
+            archives.mkdir()
+            usb_archive = archives / ainow_kernel.archive_name(entry)
+            usb_archive.write_bytes(compressed)
+            offline = root / "offline"
+            offline.mkdir()
+            with (patch("ainow_kernel.urlopen", side_effect=AssertionError("unexpected network access")),
+                  patch("ainow_kernel.architecture", return_value="x86_64"),
+                  patch("builtins.input", side_effect=["9", "1", "1", "1"])):
+                offline_kernel = ainow_kernel.prepare_kernel(catalog, offline)
+                self.assertEqual(offline_kernel[0], kernel[0])
+                self.assertEqual(offline_kernel[1].read_bytes(), kernel[1].read_bytes())
+                usb_archive.unlink()
+                with self.assertRaisesRegex(ValueError, "Missing kernel archive"):
+                    ainow_kernel.prepare_kernel(catalog, offline)
+                usb_archive.write_bytes(b"X" + compressed[1:])
+                corrupt = root / "corrupt"
+                corrupt.mkdir()
+                with self.assertRaisesRegex(ValueError, "SHA256"):
+                    ainow_kernel.prepare_kernel(catalog, corrupt)
+
             target = root / "target"
             grub = target / "boot/grub/grub.cfg"
             grub.parent.mkdir(parents=True)

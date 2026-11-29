@@ -143,7 +143,7 @@ on the build host. Test a new image with a disposable QEMU disk first,
 including the guided setup and a separate boot of the installed disk. Then
 verify graphics, Wi-Fi association, DHCP and DNS on the physical EeePC.
 
-## Download a kernel during installation
+## Choose a kernel during installation
 
 The installer boots with its bundled kernel. The kernel selected for the
 installed system can come from an HTTPS package server or a GitHub Release.
@@ -164,13 +164,32 @@ Publish kernels under distinct release strings so their modules can coexist
 with the bundled kernel's modules. The catalog is kept on trusted installer
 media. Update it when the kernel release artifacts change.
 
-To embed the catalog while building the media, pass
-`AINOW_KERNEL_CATALOG=/path/to/catalog.json` in the environment of
-`build-install-media.sh`. Alternatively, pass the trusted local catalog as
-`--kernel-catalog /path/to/catalog.json` to `ainstall --apply --configure`.
-Bring up Ethernet or Wi-Fi in the installer session before requesting a
-download. Wi-Fi setup for the installed system happens later and takes effect
-on its first boot.
+To build both editions from the same prepared root and boot kernel, place
+the published catalog and kernel archives in a directory on the build host:
+
+```bash
+sudo unshare --mount --propagation private env \
+  AINOW_KERNEL_CATALOG="$release_dir/catalog.json" \
+  AINOW_KERNEL_ARCHIVES="$release_dir" \
+  scripts/build-install-media.sh eeepc1005p \
+  "$sealed_rootfs" "$kernel" "$deploy_mib" "$new_output" "$offline_catalog"
+```
+
+The builder emits `eeepc1005p-installer-network.img` and
+`eeepc1005p-installer-usb.img`, plus their shared console deployment image.
+The network edition includes the catalog and the build host CA bundle
+(`/etc/ssl/certs/ca-certificates.crt` by default, configurable through
+`AINOW_INSTALLER_CA_FILE`). Omit `AINOW_KERNEL_ARCHIVES` to build only the
+network edition. The USB edition carries the matching architecture's
+verified archives. If an archive is missing or corrupt, USB installation
+stops before writing the disk.
+
+For an ad hoc run, `ainstall --apply --configure` accepts
+`--kernel-catalog /path/to/catalog.json`. If that catalog has an adjacent
+`archives/` directory, it reads `ainow-RELEASE-kernel.tar.gz` from there.
+Otherwise it uses the catalog's HTTPS URLs. Bring up Ethernet or Wi-Fi
+in the installer session before requesting a download. The installed
+system's Wi-Fi settings take effect on its first boot.
 
 Before the disk-write confirmation, choose a download or keep the bundled
 kernel. A failed download or checksum check stops before disk writes. The

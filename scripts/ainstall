@@ -220,7 +220,7 @@ def main():
         if args.disk is not None:
             kernel = None
             if args.configure:
-                from ainow_kernel import CATALOG, prepare_kernel
+                from ainow_kernel import CA_FILE, CATALOG, prepare_kernel
 
                 disk = args.disk.resolve(strict=True)
                 source.seek(440)
@@ -231,6 +231,8 @@ def main():
                 if args.kernel_catalog or catalog.is_file():
                     if not sys.stdin.isatty():
                         raise InstallError("kernel selection requires an interactive terminal")
+                    if CA_FILE.is_file():
+                        os.environ.setdefault("SSL_CERT_FILE", str(CA_FILE))
                     workspace = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="ainstall-kernel-")))
                     kernel = prepare_kernel(catalog, workspace)
                     if kernel and any(not shutil.which(tool) for tool in ("depmod", "grub-script-check")):
