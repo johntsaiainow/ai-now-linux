@@ -124,14 +124,21 @@ ainstall --image "$PWD/deploy.img" --sha256 "$digest" --disk "$target_disk" \
   --apply --configure
 ```
 
+With a supported wireless adapter and Wi-Fi tools on the media, the installer
+offers a numbered WPA2-Personal network list before kernel selection and disk
+confirmation. Pick a detected network, scan again, enter a hidden network,
+or keep the current connection. The installer tests association and DHCP.
+The selected network configuration is then saved in the installed system.
+Place `libnl`, `wpa-supplicant`, and matching dependencies in the optional
+`wifi` catalog group to stage them in both the installer and deployment
+roots. The base root must provide systemd-networkd and systemd-resolved.
+
 Setup runs with the freshly written target mounted. Select Console, X11
 with xterm, or X11 with Fluxbox. Configure locale, then select a time zone
 by number from the UTC and Los Angeles shortcuts or the region and city
 menus. Configure optional manual system date/time, a local user and
-password, and WPA2-Personal Wi-Fi with
-DHCP. Special locales require glibc locale sources in the target. Wi-Fi
-requires wpa_supplicant, systemd-networkd and systemd-resolved. The installed
-system uses its own Wi-Fi credentials on first boot. Run the command printed
+password. Special locales require glibc locale sources in the target.
+Run the command printed
 by setup from a local console to start a selected X11 session.
 
 If setup stops after the image is verified, mount partition 1 of the selected
@@ -187,9 +194,8 @@ stops before writing the disk.
 For an ad hoc run, `ainstall --apply --configure` accepts
 `--kernel-catalog /path/to/catalog.json`. If that catalog has an adjacent
 `archives/` directory, it reads `ainow-RELEASE-kernel.tar.gz` from there.
-Otherwise it uses the catalog's HTTPS URLs. Bring up Ethernet or Wi-Fi
-in the installer session before requesting a download. The installed
-system's Wi-Fi settings take effect on its first boot.
+Otherwise it uses the catalog's HTTPS URLs, either over an existing Ethernet
+connection or over Wi-Fi selected in the installer.
 
 Before the disk-write confirmation, choose a download or keep the bundled
 kernel. A failed download or checksum check stops before disk writes. The

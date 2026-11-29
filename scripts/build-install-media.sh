@@ -117,6 +117,19 @@ if [[ $# == 6 ]]; then
         fail 'the staged root already contains an offline package catalog'
     cp -ax -- "$catalog" "$stage/opt/ainow-packages"
 fi
+if [[ -f "$stage/opt/ainow-packages/wifi/SHA256SUMS" &&
+      ( ! -x "$stage/usr/sbin/wpa_supplicant" || ! -x "$stage/usr/sbin/wpa_cli" ) ]]; then
+    python3 - "$project" "$stage" "$profile" <<'PY'
+from pathlib import Path
+import runpy
+import sys
+
+project, stage = map(Path, sys.argv[1:3])
+setup = runpy.run_path(str(project / "scripts/ainow-setup"))
+archives = setup["packages"](stage / "opt/ainow-packages/wifi", required=True)
+setup["install_packages"](stage, archives.values(), sys.argv[3], str(project / "scripts/ainpkg"))
+PY
+fi
 if [[ -d "$kernel_media" && -e "$stage/opt/ainow-kernels" ]]; then
     fail 'supply kernel data through AINOW_KERNEL_CATALOG rather than the staged root'
 fi
@@ -126,6 +139,11 @@ deploy="$products/$profile-console.img"
 rescue="$products/$profile-installer.img"
 "$project/scripts/build-bios-image.sh" "$stage" "$kernel" "$size" "$deploy"
 digest=$(sha256sum "$deploy" | cut -d ' ' -f 1)
+if [[ -x "$stage/usr/sbin/wpa_supplicant" && -x "$stage/usr/sbin/wpa_cli" &&
+      -f "$stage/usr/lib/systemd/system/systemd-resolved.service" ]]; then
+    ln -sfnT ../run/systemd/resolve/stub-resolv.conf "$stage/etc/resolv.conf"
+    systemctl --root "$stage" enable systemd-resolved.service
+fi
 if [[ -d "$kernel_media" ]]; then
     install -Dm644 "$kernel_media/catalog.json" "$stage/opt/ainow-kernels/catalog.json"
     install -Dm644 "$kernel_media/ca.pem" "$stage/opt/ainow-kernels/ca.pem"

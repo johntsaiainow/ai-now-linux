@@ -152,7 +152,7 @@ def disk_target(source, path, size, expected, apply):
         copy_and_verify(source, device, size, expected)
 
 
-def configure_disk(disk, partuuid, kernel=None):
+def configure_disk(disk, partuuid, kernel=None, wifi=None):
     subprocess.run(["blockdev", "--rereadpt", disk], check=True)
     subprocess.run(["udevadm", "settle", "--timeout=10"], check=True)
     sys_disk = (Path("/sys/class/block") / disk.name).resolve(strict=True)
@@ -177,7 +177,11 @@ def configure_disk(disk, partuuid, kernel=None):
             if kernel:
                 from ainow_kernel import install_kernel
                 install_kernel(mountpoint, kernel)
-            subprocess.run(["/usr/local/sbin/ainow-setup", "--root", mountpoint], check=True)
+            command = ["/usr/local/sbin/ainow-setup", "--root", mountpoint]
+            if wifi:
+                interface, config = wifi
+                command.extend(["--wifi-interface", interface, "--wifi-config", config])
+            subprocess.run(command, check=True)
         finally:
             subprocess.run(["umount", "--", mountpoint], check=True)
     finally:
@@ -219,18 +223,30 @@ def main():
         print(f"SHA256: {args.sha256}")
         if args.disk is not None:
             kernel = None
+            wifi = None
             if args.configure:
                 from ainow_kernel import CA_FILE, CATALOG, prepare_kernel
+                from ainow_wifi import installer_wifi
 
                 disk = args.disk.resolve(strict=True)
                 source.seek(440)
                 signature = int.from_bytes(source.read(4), "little")
                 if not signature:
                     raise InstallError("configured installation requires an MBR disk signature")
+                if not sys.stdin.isatty():
+                    raise InstallError("guided installation requires an interactive terminal")
+                while True:
+                    wifi_workspace = Path(stack.enter_context(
+                        tempfile.TemporaryDirectory(prefix="ainstall-wifi-")))
+                    try:
+                        wifi = stack.enter_context(installer_wifi(wifi_workspace))
+                        break
+                    except (OSError, ValueError, subprocess.SubprocessError) as error:
+                        print(f"Wi-Fi setup failed: {error}")
+                        if input("Retry Wi-Fi? [y/N]: ").strip().lower() != "y":
+                            break
                 catalog = args.kernel_catalog or CATALOG
                 if args.kernel_catalog or catalog.is_file():
-                    if not sys.stdin.isatty():
-                        raise InstallError("kernel selection requires an interactive terminal")
                     if CA_FILE.is_file():
                         os.environ.setdefault("SSL_CERT_FILE", str(CA_FILE))
                     workspace = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="ainstall-kernel-")))
@@ -242,7 +258,7 @@ def main():
                 if args.disk.resolve(strict=True) != disk:
                     raise InstallError("installed disk identifier changed")
                 print("Image written and verified. Starting target setup.", flush=True)
-                configure_disk(disk, f"{signature:08x}-01", kernel)
+                configure_disk(disk, f"{signature:08x}-01", kernel, wifi)
         else:
             file_target(source, args.output, size, args.sha256, args.apply)
     print("Installation verified." if args.apply else "Preview complete. No data written.")
@@ -251,7 +267,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (InstallError, OSError, ValueError, subprocess.CalledProcessError, EOFError) as error:
+    except (InstallError, OSError, ValueError, subprocess.SubprocessError, EOFError) as error:
         sys.exit(f"ainstall: {error}")
     except KeyboardInterrupt:
         sys.exit("ainstall: interrupted")
