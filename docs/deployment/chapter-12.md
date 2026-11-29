@@ -26,6 +26,64 @@ All three Linux 7.1.8 candidates compiled through `bzImage modules` and executed
 
 ## Build EeePC images from Genesis
 
+### Rebuild both Eee PC installer images
+
+Use a Linux build host with Bash, Python 3.12+, zstd, util-linux, e2fsprogs,
+systemd tools, and BIOS GRUB (`grub-pc-bin` on Debian or Ubuntu). Image creation
+uses `sudo`, a private mount namespace, and loop devices. Shut down any VM
+using the source RAW before building. The RAW must be a prepared Genesis
+x86-64 disk with GPT and an ext4 root on partition 2. Use a distribution root
+with no personal credentials if the resulting images will be shared.
+
+Prepare these inputs:
+
+| Input | Contents |
+| --- | --- |
+| `GENESIS.raw` | The prepared Genesis system described above |
+| `KERNEL_RELEASE_DIR` | `catalog.json` and every x86-64 kernel archive listed in it, including the Eee PC 1005P archive |
+| `X11.tar.gz` | Native Genesis X11 package archive, with `SHA256SUMS` from the [X11 build](../packages/genesis-x11.md) |
+| `fluxbox.ainpkg` | Native Genesis [Fluxbox package](../packages/genesis-fluxbox.md) |
+| `WIFI_DIR` | `libnl.ainpkg`, `wpa-supplicant.ainpkg`, and their `SHA256SUMS` in that install order. Use the verified package backup or build them from the repository's `scripts/export-genesis-wifi.sh` bundle inside Genesis. |
+
+The published [Genesis kernels release](https://github.com/johntsaiainow/ai-now-linux/releases/tag/genesis-kernels-7.1.8)
+contains the catalog and kernel archives. Download them into one directory
+and run `sha256sum -c SHA256SUMS` there before passing it to the builder.
+The X11, Fluxbox, and Wi-Fi packages must use Genesis's x86-64-v1 and glibc 2.44 ABI.
+
+From the repository root, set the paths once and build. The last argument
+must name a new output directory whose parent already exists.
+
+```bash
+inputs=(
+  /path/to/ai-now-linux.raw
+  /path/to/kernel-release
+  /path/to/genesis-x11-glibc-2.44-packages.tar.gz
+  /path/to/fluxbox.ainpkg
+  /path/to/wifi-packages
+  "$HOME/genesis-eeepc-images"
+)
+
+scripts/rebuild-eeepc-install-media.sh --check "${inputs[@]}"
+scripts/rebuild-eeepc-install-media.sh "${inputs[@]}"
+(cd "$HOME/genesis-eeepc-images" && sha256sum -c SHA256SUMS)
+```
+
+The input check needs no administrator privileges. During the build the source
+RAW is mounted read-only, and the builder writes new image files in the output
+directory. It stages the matching Eee PC modules, touchpad rule, and offline
+packages. The outputs are:
+
+- `eeepc1005p-console.img` — the deployment image used by both installers.
+- `eeepc1005p-installer-usb.img` — the offline installer with kernel archives.
+- `eeepc1005p-installer-network.img` — the installer with the HTTPS catalog and CA certificates.
+- `SHA256SUMS` — checksums for all three images.
+
+Boot the USB image in QEMU with a blank virtual target disk. Verify installation
+and reboot from the installed disk alone. On the physical Eee PC, choose
+Desktop and check that the account's first local login starts Fluxbox.
+
+### Earlier rescue image workflow
+
 Run on Baihu after shutting down any VM using the Genesis RAW. On Ubuntu, install `grub-pc-bin` for the BIOS modules. The builders check for them before copying the rootfs. Download the verified EeePC candidate kernel bundle. Use a new output directory:
 
 ```bash

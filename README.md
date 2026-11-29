@@ -62,7 +62,7 @@ Hardware targets and software profiles are separate. Compatible binaries may be 
 
 ## Chapter 12
 
-[Installer and x86 hardware profiles](docs/deployment/chapter-12.md) covers file-based installation rehearsal and the EeePC, genericx86 and genericamd64 kernel targets. Rescue media and physical acceptance are pending.
+[Build Eee PC installation images](docs/deployment/chapter-12.md#rebuild-both-eee-pc-installer-images) explains how to make USB and network installer images from a prepared Genesis RAW. [Installer and x86 hardware profiles](docs/deployment/chapter-12.md) also covers the generic i686 and x86-64 targets.
 
 ## Engineering records
 
