@@ -31,7 +31,7 @@ fi
 [[ -z ${AINOW_KERNEL_ARCHIVES:-} || -n ${AINOW_KERNEL_CATALOG:-} ]] ||
     fail 'set AINOW_KERNEL_CATALOG when supplying USB kernel archives'
 
-python3 - "$root" "$kernel" "$elf_class" "$elf_machine" <<'PY'
+python3 - "$root" "$kernel" "$elf_class" "$elf_machine" "$profile" <<'PY'
 import sys
 import re
 from pathlib import Path
@@ -42,7 +42,7 @@ if not shell.is_relative_to(root):
     raise SystemExit("The staged shell resolves outside the rootfs")
 with shell.open("rb") as stream:
     elf = stream.read(20)
-elf_class, machine = map(int, sys.argv[3:])
+elf_class, machine = map(int, sys.argv[3:5])
 if elf[:6] != b"\x7fELF" + bytes((elf_class, 1)) or int.from_bytes(elf[18:20], "little") != machine:
     raise SystemExit("The staged userspace architecture differs from the selected profile")
 with open(sys.argv[2], "rb") as stream:
@@ -56,6 +56,8 @@ with open(sys.argv[2], "rb") as stream:
     release = re.match(rb"[A-Za-z0-9][A-Za-z0-9._+-]*", stream.read(256))
 if not release:
     raise SystemExit("Invalid kernel release in the boot header")
+if sys.argv[5] == "eeepc1005p" and not re.search(rb"-ainow-eeepc-1005p(?:-|$)", release[0]):
+    raise SystemExit("The Eee PC profile requires a matching Eee PC boot kernel")
 modules = (root / "lib/modules" / release[0].decode("ascii")).resolve()
 if not modules.is_relative_to(root) or not (modules / "modules.dep").is_file():
     raise SystemExit(f"Stage matching kernel modules first: {modules}")
@@ -104,32 +106,36 @@ fi
 rescue_mib=$((size * 2 + 256))
 ((rescue_mib + archive_mib < 2097152)) || fail 'installer image exceeds the BIOS image size limit'
 cp -ax -- "$root/." "$stage/"
-for path in etc/ainow-hardware-profile usr/local/sbin/ainow-setup \
+for path in etc/ainow-hardware-profile usr/local/sbin/ainow-setup usr/local/sbin/ainow_hardware.py \
             usr/local/lib/ainow/ainpkg opt/ainow-packages opt/ainow-kernels; do
     [[ $(realpath -m -- "$stage/$path") == "$stage/$path" ]] ||
         fail "unexpected symlink in $path"
 done
 printf '%s\n' "$profile" > "$stage/etc/ainow-hardware-profile"
 install -Dm755 "$project/scripts/ainow-setup" "$stage/usr/local/sbin/ainow-setup"
+install -Dm644 "$project/scripts/ainow_hardware.py" "$stage/usr/local/sbin/ainow_hardware.py"
 install -Dm755 "$project/scripts/ainpkg" "$stage/usr/local/lib/ainow/ainpkg"
 if [[ $# == 6 ]]; then
     [[ ! -e "$stage/opt/ainow-packages" ]] ||
         fail 'the staged root already contains an offline package catalog'
     cp -ax -- "$catalog" "$stage/opt/ainow-packages"
 fi
-if [[ -f "$stage/opt/ainow-packages/wifi/SHA256SUMS" &&
-      ( ! -x "$stage/usr/sbin/wpa_supplicant" || ! -x "$stage/usr/sbin/wpa_cli" ) ]]; then
-    python3 - "$project" "$stage" "$profile" <<'PY'
+PYTHONPATH="$project/scripts" python3 - "$project" "$stage" "$profile" <<'PY'
 from pathlib import Path
 import runpy
 import sys
 
 project, stage = map(Path, sys.argv[1:3])
 setup = runpy.run_path(str(project / "scripts/ainow-setup"))
-archives = setup["packages"](stage / "opt/ainow-packages/wifi", required=True)
-setup["install_packages"](stage, archives.values(), sys.argv[3], str(project / "scripts/ainpkg"))
+catalog = stage / "opt/ainow-packages"
+profile = sys.argv[3]
+if profile == "eeepc1005p":
+    for group in ("x11", "fluxbox"):
+        setup["packages"](catalog / group, required=True)
+if not all((stage / "usr/sbin" / tool).is_file() for tool in ("wpa_cli", "wpa_supplicant")):
+    archives = setup["packages"](catalog / "wifi")
+    setup["install_packages"](stage, archives.values(), profile, str(project / "scripts/ainpkg"))
 PY
-fi
 if [[ -d "$kernel_media" && -e "$stage/opt/ainow-kernels" ]]; then
     fail 'supply kernel data through AINOW_KERNEL_CATALOG rather than the staged root'
 fi

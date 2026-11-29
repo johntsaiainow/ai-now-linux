@@ -97,7 +97,7 @@ def choose_network(wpa):
 
 
 @contextmanager
-def installer_wifi(workspace):
+def installer_wifi(workspace, automatic=False):
     interfaces = [item.name for item in sorted(Path("/sys/class/net").iterdir())
                   if (item / "wireless").is_dir() or (item / "phy80211").exists()]
     if not interfaces:
@@ -108,14 +108,17 @@ def installer_wifi(workspace):
         print("Wi-Fi tools are missing from this media. Use Ethernet or skip Wi-Fi.")
         yield None
         return
-    print("0. Use the current connection or skip Wi-Fi")
-    for index, interface in enumerate(interfaces, 1):
-        print(f"{index}. Set up Wi-Fi on {interface}")
-    choice = selection("Network [0]: ", len(interfaces) + 1)
-    if not choice:
-        yield None
-        return
-    interface = interfaces[choice - 1]
+    if automatic and len(interfaces) == 1:
+        interface = interfaces[0]
+    else:
+        print("0. Use the current connection or skip Wi-Fi")
+        for index, interface in enumerate(interfaces, 1):
+            print(f"{index}. Set up Wi-Fi on {interface}")
+        choice = selection("Network [0]: ", len(interfaces) + 1)
+        if not choice:
+            yield None
+            return
+        interface = interfaces[choice - 1]
     if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", interface):
         raise ValueError("Unsupported Wi-Fi interface name")
     if Path("/run/wpa_supplicant", interface).exists():

@@ -226,6 +226,7 @@ def main():
             wifi = None
             if args.configure:
                 from ainow_kernel import CA_FILE, CATALOG, prepare_kernel
+                from ainow_hardware import use_eeepc_defaults
                 from ainow_wifi import installer_wifi
 
                 disk = args.disk.resolve(strict=True)
@@ -235,18 +236,21 @@ def main():
                     raise InstallError("configured installation requires an MBR disk signature")
                 if not sys.stdin.isatty():
                     raise InstallError("guided installation requires an interactive terminal")
+                profile_file = Path("/etc/ainow-hardware-profile")
+                profile = profile_file.read_text().strip() if profile_file.is_file() else ""
+                automatic = use_eeepc_defaults(profile)
                 while True:
                     wifi_workspace = Path(stack.enter_context(
                         tempfile.TemporaryDirectory(prefix="ainstall-wifi-")))
                     try:
-                        wifi = stack.enter_context(installer_wifi(wifi_workspace))
+                        wifi = stack.enter_context(installer_wifi(wifi_workspace, automatic))
                         break
                     except (OSError, ValueError, subprocess.SubprocessError) as error:
                         print(f"Wi-Fi setup failed: {error}")
                         if input("Retry Wi-Fi? [y/N]: ").strip().lower() != "y":
                             break
                 catalog = args.kernel_catalog or CATALOG
-                if args.kernel_catalog or catalog.is_file():
+                if args.kernel_catalog or (catalog.is_file() and not automatic):
                     if CA_FILE.is_file():
                         os.environ.setdefault("SSL_CERT_FILE", str(CA_FILE))
                     workspace = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="ainstall-kernel-")))

@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 
+from ainow_hardware import use_eeepc_defaults
+
 
 def run(*command, **options):
     return subprocess.run(command, check=True, **options)
@@ -180,6 +182,26 @@ def choose_timezone(root):
             return timezone, (zoneinfo / timezone).resolve()
 
 
+def choose_session(catalog, automatic):
+    if automatic:
+        desktop = all((catalog / group / "SHA256SUMS").is_file() for group in ("x11", "fluxbox"))
+        choices = ["Console", "Desktop"] if desktop else ["Console"]
+        return "fluxbox" if choose_number("Install mode", choices, default=True) else "console"
+
+    modes = {"1": "console"}
+    print("1. Console")
+    if (catalog / "x11/SHA256SUMS").is_file():
+        modes["2"] = "x11"
+        print("2. X11 + xterm")
+        if (catalog / "fluxbox/SHA256SUMS").is_file():
+            modes["3"] = "fluxbox"
+            print("3. X11 + Fluxbox")
+    choice = input("Desktop [1]: ").strip() or "1"
+    if choice not in modes:
+        raise ValueError("Choose an available desktop")
+    return modes[choice]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
@@ -196,25 +218,15 @@ def main():
     if profile not in {"generic32", "generic64", "eeepc1005p"}:
         raise ValueError("Unknown hardware profile")
     catalog = root / "opt/ainow-packages"
+    automatic = use_eeepc_defaults(profile)
     print(f"Configuring {profile} at {root}")
-    modes = {"1": "console"}
-    print("1. Console")
-    if (catalog / "x11/SHA256SUMS").is_file():
-        modes["2"] = "x11"
-        print("2. X11 + xterm")
-        if (catalog / "fluxbox/SHA256SUMS").is_file():
-            modes["3"] = "fluxbox"
-            print("3. X11 + Fluxbox")
-    choice = input("Desktop [1]: ").strip() or "1"
-    if choice not in modes:
-        raise ValueError("Choose an available desktop")
-    mode = modes[choice]
+    mode = choose_session(catalog, automatic)
     archives = []
     if mode != "console":
         archives.extend(packages(catalog / "x11", required=True).values())
     if mode == "fluxbox":
         archives.extend(packages(catalog / "fluxbox", required=True).values())
-    extras = packages(catalog / "extras")
+    extras = {} if automatic else packages(catalog / "extras")
     if extras:
         print("Optional packages:", ", ".join(extras))
         selected = input("Package names, or Enter to skip: ").split()
@@ -222,14 +234,18 @@ def main():
             raise ValueError("Unknown optional package")
         archives.extend(extras[name] for name in selected)
 
-    locale = input("Locale [C.UTF-8]: ").strip() or "C.UTF-8"
+    locale = "C.UTF-8"
+    if not automatic:
+        locale = input("Locale [C.UTF-8]: ").strip() or locale
     language = re.fullmatch(r"([a-z]{2,3}_[A-Z]{2})\.UTF-8", locale)
     if locale != "C.UTF-8" and not language:
         raise ValueError("Use C.UTF-8 or a locale such as zh_TW.UTF-8")
     timezone, zone = choose_timezone(root)
-    clock = input("Set local date and time [YYYY-MM-DD HH:MM, Enter to keep clock]: ").strip()
-    if clock:
-        clock = datetime.strptime(clock, "%Y-%m-%d %H:%M").isoformat(sep=" ")
+    clock = ""
+    if not automatic:
+        clock = input("Set local date and time [YYYY-MM-DD HH:MM, Enter to keep clock]: ").strip()
+        if clock:
+            clock = datetime.strptime(clock, "%Y-%m-%d %H:%M").isoformat(sep=" ")
     username = input("New local user (Enter to skip): ").strip()
     if username and not re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", username):
         raise ValueError("Invalid local username")

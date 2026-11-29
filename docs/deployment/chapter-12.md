@@ -133,8 +133,16 @@ Place `libnl`, `wpa-supplicant`, and matching dependencies in the optional
 `wifi` catalog group to stage them in both the installer and deployment
 roots. The base root must provide systemd-networkd and systemd-resolved.
 
-Setup runs with the freshly written target mounted. Select Console, X11
-with xterm, or X11 with Fluxbox. Configure locale, then select a time zone
+The Eee PC installation media needs both the X11 and Fluxbox package groups.
+When the installer identifies an ASUS Eee PC 1005P or 1005PE on matching
+media, it uses the bundled kernel and asks for **Console** or **Desktop**
+(X11 + Fluxbox), a time zone and a local account. Wi-Fi is selected in the
+network step above. Locale defaults to C.UTF-8 and the existing clock is used.
+
+Unknown hardware uses the full menu, including kernel selection when a catalog
+is available. Setup runs with the freshly written target mounted. Select
+Console, X11 with xterm, or X11 with Fluxbox when the media carries the required
+packages. Configure locale, then select a time zone
 by number from the UTC and Los Angeles shortcuts or the region and city
 menus. Configure optional manual system date/time, a local user and
 password. Special locales require glibc locale sources in the target.
