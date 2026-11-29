@@ -8,7 +8,7 @@ AI-Now Linux is an internal operating-system engineering platform developed by A
 
 ## Current milestone — v0.1 Genesis
 
-On November 26, 2026, Genesis booted independently in QEMU/KVM using its own Linux kernel, GRUB bootloader and native userspace. systemd reached multi-user.target with zero failed units; DHCP, gateway connectivity, native C compilation, Python execution and clean shutdown were demonstrated. A complete 80 GiB disk image was archived and verified by SHA256 against its decompressed contents.
+Genesis boots independently in QEMU/KVM and from the internal SATA disk of an ASUS Eee PC 1005PE using its own Linux kernel, GRUB and native userspace. The hardware run confirmed the built-in display, touchpad, WPA2 Wi-Fi association, SSH, Xorg and Fluxbox, MP3 playback through the internal speaker, and a 640 × 480 webcam capture. The original 80 GiB Genesis checkpoint remains an archived, checksum-verified baseline.
 
 | Component | Version |
 |---|---|
@@ -21,7 +21,11 @@ On November 26, 2026, Genesis booted independently in QEMU/KVM using its own Lin
 | GRUB | 2.14 |
 | Bash | 5.3 |
 
-Genesis is an engineering baseline, not a production-ready release. Physical hardware compatibility and restored-image boot testing remain pending.
+**Current installer checkpoint.** Baihu built and checksum-verified the Eee PC USB offline installer, the network-download installer and their shared Console deployment image. The installer offers Console or Desktop on recognized Eee PC 1005P/1005PE hardware, with numbered time-zone and Wi-Fi menus. Desktop configures Fluxbox to start after local password login.
+
+An earlier QEMU installer rehearsal verified disk writes and selected a downloaded Generic 64-bit kernel in GRUB. The rebuilt media still need full installation and independent boot acceptance, including automatic Fluxbox login and installer-managed Wi-Fi on the Eee PC. Genesis remains an engineering preview.
+
+[Build the Eee PC images](docs/deployment/chapter-12.md#rebuild-both-eee-pc-installer-images) · [Download the kernel packages](https://github.com/johntsaiainow/ai-now-linux/releases/tag/genesis-kernels-7.1.8)
 
 ## Design principles
 
@@ -36,8 +40,9 @@ Genesis is an engineering baseline, not a production-ready release. Physical har
 
 | Target | Intended role | Status |
 |---|---|---|
-| Genesis / QEMU | Development and recovery baseline | Boot demonstrated |
-| EeePC 1005P | First physical prototype | Next target |
+| Genesis / QEMU | Development and recovery baseline | Independent boot and installer disk-write rehearsal verified |
+| ASUS Eee PC 1005P / 1005PE | First physical prototype | Internal-disk boot and hardware bring-up verified on 1005PE |
+| Generic i686 / x86-64 | General-purpose kernel profiles | Kernel boot verified in QEMU. Generic i686 still needs a matching deployment userspace. |
 | Baihu | Engineering workstation and build host | Host in use; target OS planned |
 | Neris-A / Neris-D | Local AI and GPU compute | Planned |
 | Raspberry Pi / AION | Embedded devices | Future integration |
@@ -52,10 +57,10 @@ Hardware targets and software profiles are separate. Compatible binaries may be 
 | Genesis | Native toolchain, userspace, kernel, independent boot | Demonstrated |
 | Checkpoint 003 | Full bootable disk archive | Verified contents |
 | Package infrastructure | Chapter 11 staged build, install/remove/verify, Git recipes and GitHub asset transfer | Genesis and draft Release round-trip accepted |
-| OpenSSH | Managed client and server packages | Genesis loopback SSH accepted; persistent service deployment pending |
-| EeePC | Hardware inventory, dedicated kernel, removable-media boot | Planned |
-| Deployment | ISO/USB builder, installer and recovery | Planned |
-| Graphics | DRM/KMS, graphics stack and desktop | Planned |
+| OpenSSH | Managed client and server packages | Genesis loopback and Eee PC LAN access after reboot verified |
+| Eee PC | Dedicated kernel, removable-media boot and internal-disk boot | Demonstrated on the 1005PE |
+| Deployment | Eee PC offline USB and network installer images | Both built and checksum-verified. Complete installation and independent boot with rebuilt media are pending. |
+| Graphics | DRM/KMS, Xorg and Fluxbox | Manual desktop launch verified on the Eee PC. Automatic launch after installation is pending acceptance. |
 | AI and embedded | GPU runtime, agents, Yocto/PetaLinux integration | Planned |
 
 [Chapter 11 · ainpkg](docs/packages/ainpkg.md) documents the CLI, format, target-root workflow and test commands. Source builds and compatible binaries share one SQLite package database. The terminal menu remains planned.
@@ -69,6 +74,7 @@ Hardware targets and software profiles are separate. Compatible binaries may be 
 - [Day 01 — Foundation](docs/journal/2026-11-24.md)
 - [Day 02 — Bootstrap](docs/journal/2026-11-25.md)
 - [Day 03 — The Birth of Genesis and Chapter 11](docs/journal/2026-11-26.md)
+- [Day 04 — Eee PC hardware bring-up](docs/journal/2026-11-27.md)
 
 The project builds on Linux From Scratch (13.1-systemd) and upstream free/open-source software. Individual upstream components retain their respective licenses. Project-specific licensing remains to be finalized. Internal use does not remove applicable license obligations.
 
