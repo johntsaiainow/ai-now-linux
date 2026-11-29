@@ -75,6 +75,7 @@ Hardware targets and software profiles are separate. Compatible binaries may be 
 - [Day 02 — Bootstrap](docs/journal/2026-11-25.md)
 - [Day 03 — The Birth of Genesis and Chapter 11](docs/journal/2026-11-26.md)
 - [Day 04 — Eee PC hardware bring-up](docs/journal/2026-11-27.md)
+- [Day 05 — Eee PC installer rebuild](docs/journal/2026-11-28.md)
 
 The project builds on Linux From Scratch (13.1-systemd) and upstream free/open-source software. Individual upstream components retain their respective licenses. Project-specific licensing remains to be finalized. Internal use does not remove applicable license obligations.
 
