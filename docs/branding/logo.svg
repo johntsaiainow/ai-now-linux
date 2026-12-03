@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="AI-Now Linux processor and terminal logo">
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071626"/><stop offset="1" stop-color="#164054"/></linearGradient><linearGradient id="g"><stop stop-color="#f7dca6"/><stop offset="1" stop-color="#b99458"/></linearGradient></defs>
+<rect width="512" height="512" rx="110" fill="url(#b)"/><rect x="17" y="17" width="478" height="478" rx="102" stroke="#d2b17a" stroke-width="7" fill="none"/>
+<g stroke="#6ed1da" stroke-width="11" stroke-linecap="round"><path d="M171 91V145 M227 91V145 M283 91V145 M339 91V145 M171 367V421 M227 367V421 M283 367V421 M339 367V421 M91 171H145 M91 227H145 M91 283H145 M91 339H145 M367 171H421 M367 227H421 M367 283H421 M367 339H421"/></g>
+<rect x="145" y="145" width="222" height="222" rx="31" fill="#103349" stroke="#7bc8d2" stroke-width="8"/>
+<path d="M195 202 L248 255 L195 308" fill="none" stroke="url(#g)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M266 313 H323" stroke="url(#g)" stroke-width="15" stroke-linecap="round"/>
+<path d="M192 178 H322" stroke="#d2b17a" opacity=".5" stroke-width="3"/>
+</svg>
