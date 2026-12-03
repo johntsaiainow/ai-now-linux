@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
+<title id="t">AI-Now Linux — Built from Source. Engineered for Intelligence.</title><desc id="d">Deep blue technical blueprint banner with a luminous processor and operating system layers, terminal prompt and architectural grid.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#081626"/><stop offset=".55" stop-color="#102b3d"/><stop offset="1" stop-color="#06121e"/></linearGradient><linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eac98c"/><stop offset=".48" stop-color="#b99662"/><stop offset="1" stop-color="#f9e0aa"/></linearGradient><radialGradient id="halo"><stop stop-color="#20bdd1" stop-opacity=".3"/><stop offset="1" stop-color="#20bdd1" stop-opacity="0"/></radialGradient></defs>
+<rect width="1280" height="400" fill="url(#bg)"/>
+<g stroke="#6eabc0" stroke-width="1" opacity=".12"><path d="M0 70H1280 M0 130H1280 M0 190H1280 M0 250H1280 M0 310H1280 M0 370H1280 M50 0V400 M110 0V400 M170 0V400 M230 0V400 M290 0V400 M350 0V400 M410 0V400 M470 0V400 M530 0V400 M590 0V400 M650 0V400 M710 0V400 M770 0V400 M830 0V400 M890 0V400 M950 0V400 M1010 0V400 M1070 0V400 M1130 0V400 M1190 0V400 M1250 0V400"/></g>
+<circle cx="210" cy="205" r="188" fill="url(#halo)"/>
+<g transform="translate(94 80)">
+<rect x="5" y="3" width="240" height="240" rx="32" fill="#0b2335" stroke="#b99b69" stroke-width="3"/>
+<rect x="37" y="37" width="176" height="176" rx="18" fill="#13394d" stroke="#5bafc1" stroke-width="4"/>
+<g stroke="#58b7c4" stroke-width="8" stroke-linecap="round">
+<path d="M65 5V34 M110 5V34 M155 5V34 M200 5V34 M65 213V241 M110 213V241 M155 213V241 M200 213V241 M5 65H34 M5 110H34 M5 155H34 M5 200H34 M213 65H242 M213 110H242 M213 155H242 M213 200H242"/>
+</g>
+<path d="M72 90 L110 126 L72 162" fill="none" stroke="url(#metal)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M132 168 H187" stroke="url(#metal)" stroke-width="11" stroke-linecap="round"/>
+<path d="M131 77 H189" stroke="#54c6d8" stroke-width="3" opacity=".6"/>
+<g fill="#d5b47b"><circle cx="245" cy="5" r="5"/><circle cx="5" cy="245" r="5"/></g>
+</g>
+<path d="M380 73H423L445 95 H478 M380 328H426L448 305H480" stroke="#55bac7" stroke-opacity=".45" stroke-width="2" fill="none"/>
+<g font-family="DejaVu Sans,Arial,sans-serif">
+<text x="475" y="122" font-size="64" font-weight="bold" fill="#f4dfb7">AI-Now Linux</text>
+<text x="478" y="172" font-size="26" font-weight="bold" fill="#bcdce3">Built from Source. Engineered for Intelligence.</text>
+<path d="M478 197H1160" stroke="#bd9a62" stroke-width="2" opacity=".75"/>
+<text x="478" y="241" font-size="22" fill="#68ced8">GENESIS  ·  LFS  ·  AINPKG  ·  HARDWARE</text>
+<text x="478" y="285" font-size="18" fill="#b2c7d0">One Core. Multiple Targets. One Engineering Ecosystem.</text>
+<text x="478" y="332" font-size="16" fill="#d4b980">Engineering preview  /  v0.1 Genesis</text>
+</g>
+</svg>
