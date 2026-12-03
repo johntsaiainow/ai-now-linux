@@ -1,8 +1,26 @@
-# AI-Now Linux
+<p align="center"><img src="docs/branding/banner.svg" alt="AI-Now Linux — source-built operating system engineering" width="100%"></p>
 
-**Built from Source. Engineered for Intelligence.**
+<p align="center">
+  <strong>Built from Source. Engineered for Intelligence.</strong><br>
+  <em>One Core. Multiple Targets. One Engineering Ecosystem.</em>
+</p>
 
-*One Core. Multiple Targets. One Engineering Ecosystem.*
+<p align="center">
+  <img alt="Status: engineering preview" src="https://img.shields.io/badge/status-engineering_preview-C49A63">
+  <img alt="Milestone: Genesis v0.1" src="https://img.shields.io/badge/milestone-v0.1_Genesis-166778">
+  <img alt="Kernel: Linux 7.1.8" src="https://img.shields.io/badge/kernel-7.1.8--ainow-24465b">
+  <img alt="Package manager: ainpkg" src="https://img.shields.io/badge/packages-ainpkg-537f92">
+</p>
+
+<p align="center">
+  <a href="#current-milestone--v01-genesis">Genesis Status</a> ·
+  <a href="docs/packages/ainpkg.md">AINPKG</a> ·
+  <a href="docs/deployment/chapter-12.md">Installer</a> ·
+  <a href="#target-architecture">Targets</a> ·
+  <a href="#engineering-records">Engineering Journal</a>
+</p>
+
+---
 
 AI-Now Linux is an internal operating-system engineering platform developed by AI-Now Technology, Inc. It provides a source-built foundation for company workstations, AI infrastructure and embedded systems. It is not intended to compete with general-purpose public Linux distributions.
 
